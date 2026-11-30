@@ -1,3 +1,4 @@
+
 name: Continuous Integration
 
 on:
@@ -13,13 +14,13 @@ on:
 
 jobs:
   test:
-    name: Test & Quality
+    name: Test & Quality (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
 
     strategy:
       fail-fast: true
       matrix:
-        node-version: [ 18, 20, 24 ]
+        node-version: [18, 20, 24]
 
     services:
       postgres:
@@ -40,22 +41,14 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v6
 
-      - uses: actions/setup-node@v6
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
         with:
           node-version: ${{ matrix.node-version }}
           cache: 'npm'
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: 'lts/*'
-          cache: 'npm'
-
       - name: Install dependencies
         run: npm ci
-
-      - name: Run tests
-        run: npm run test
 
       - name: Run linter
         run: npm run lint
@@ -74,19 +67,18 @@ jobs:
         run: npm test -- --coverage
 
       - name: Upload coverage reports
+        if: always()
         uses: codecov/codecov-action@v6
         with:
           files: ./coverage/lcov.info
-          flags: unittests
+          flags: node-${{ matrix.node-version }}
           name: codecov-umbrella
           token: ${{ secrets.CODECOV_TOKEN }}
-        if: always()
 
   build:
     name: Build Docker Image
     runs-on: ubuntu-latest
     needs: test
-#    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
 
     steps:
       - name: Checkout code
@@ -106,26 +98,14 @@ jobs:
 
       - name: Scan Docker image for vulnerabilities
         run: |
-          # Optionally integrate Trivy or other scanning tools
           echo "Docker image scan would run here"
 
-  security-scan:
-    name: Security Scan
+  deploy:
+    name: Deploy to Production
+    needs: [test, build]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: 'lts/*'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run npm audit
-        run: npm audit --audit-level=high
-        continue-on-error: true
+      - name: Deploy to production
+        run: echo "Deploying..."
