@@ -16,6 +16,10 @@ jobs:
     name: Test & Quality
     runs-on: ubuntu-latest
 
+    strategy:
+      matrix:
+        node-version: [ 18, 20, 24 ]
+
     services:
       postgres:
         image: postgres:18-alpine
@@ -35,6 +39,11 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v6
 
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
@@ -43,6 +52,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Run tests
+        run: npm test
 
       - name: Run linter
         run: npm run lint
